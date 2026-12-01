@@ -32,6 +32,12 @@ programs.warden = {
 };
 ```
 
+```nix
+# NixOS: PhoneBox agent as a systemd user service (needs the overlay for pkgs.wbrk)
+imports = [ inputs.wbrk.nixosModules.phonebox-agent ];
+services.phonebox-agent.enable = true;
+```
+
 ## Packages / shells
 
 ```sh

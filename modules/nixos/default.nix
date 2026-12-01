@@ -18,4 +18,5 @@
     };
 
   warden = import ./warden.nix;
+  phonebox-agent = import ./phonebox-agent.nix;
 }
