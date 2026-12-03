@@ -3,6 +3,9 @@
 let
   cfg = config.services.warden;
   wardenPackage = cfg.package.override { inherit (cfg) dnsmasqPort dnsmasqExtraConfig; };
+  docker = config.virtualisation.docker;
+  # Only rootless Docker: warden then talks to the user's daemon.
+  rootless = (docker.rootless.enable or false) && !(docker.enable or false);
 in
 {
   options.services.warden = {
@@ -27,10 +30,22 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = config.virtualisation.docker.enable or false;
-        message = "services.warden requires virtualisation.docker.enable = true.";
+        assertion = (docker.enable or false) || (docker.rootless.enable or false);
+        message = "services.warden requires virtualisation.docker.enable or virtualisation.docker.rootless.enable.";
       }
     ];
+
+    # Rootless Docker: warden mounts the user's socket into traefik and
+    # portainer instead of /var/run/docker.sock (WARDEN_DOCKER_SOCK in
+    # ~/.warden/.env still wins).
+    environment.extraInit = lib.mkIf rootless ''
+      if [ -z "$WARDEN_DOCKER_SOCK" ] && [ -n "$XDG_RUNTIME_DIR" ]; then
+        export WARDEN_DOCKER_SOCK="$XDG_RUNTIME_DIR/docker.sock"
+      fi
+    '';
+
+    # Rootless Docker publishes ports as the user; traefik needs 80 and 443.
+    boot.kernel.sysctl."net.ipv4.ip_unprivileged_port_start" = lib.mkIf rootless (lib.mkDefault 80);
 
     environment.systemPackages = [ wardenPackage ];
 
